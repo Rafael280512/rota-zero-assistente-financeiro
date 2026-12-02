@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de fluxo</title>
+<style>
+  :root {
+    --fundo: #0b0d14; --painel: #121624; --linha: #3a4160; --texto: #e7e9f2; --suave: #9aa0b8;
+    --gatilho: #c9a24a; --decisao: #b7791f; --acao: #4f6bd8; --dado: #2f9e8f;
+    --resposta: #3fa66b; --erro: #d9534f; --fim: #7d849c; --nota: #8a6fd1;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at top, #161b33 0%, var(--fundo) 60%); color: var(--texto); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  header { position: fixed; top: 0; left: 0; right: 0; padding: 16px 24px 12px; z-index: 5; background: linear-gradient(var(--fundo), rgba(11,13,20,0.85) 75%, transparent); pointer-events: none; }
+  header * { pointer-events: auto; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .5px; text-transform: uppercase; font-weight: 800; }
+  h1 span { color: var(--gatilho); }
+  #subtitulo { margin: 4px 0 10px; color: var(--suave); max-width: 900px; }
+  .botoes button { background: transparent; color: var(--gatilho); border: 1px solid var(--gatilho); border-radius: 999px; padding: 4px 12px; margin-right: 6px; cursor: pointer; font: inherit; font-size: 12px; }
+  .botoes button:hover { background: rgba(201,162,74,.15); }
+  #palco { position: absolute; inset: 0; cursor: grab; }
+  #palco.arrastando { cursor: grabbing; }
+  #mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .grupo { position: absolute; border: 1px dashed var(--linha); border-radius: 14px; background: rgba(255,255,255,.015); }
+  .grupo b { position: absolute; top: -10px; left: 14px; background: var(--fundo); padding: 0 8px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--suave); border: 1px solid var(--linha); border-radius: 999px; }
+  .no { position: absolute; width: 190px; min-height: 58px; padding: 9px 12px; border-radius: 12px; background: var(--painel); border: 1.5px solid var(--cor); box-shadow: 0 0 0 3px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.35); cursor: pointer; user-select: none; }
+  .no.decisao { clip-path: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); padding-left: 22px; padding-right: 22px; border-radius: 0; background: color-mix(in srgb, var(--cor) 22%, var(--painel)); }
+  .no.gatilho, .no.resposta, .no.erro, .no.fim { border-radius: 30px; }
+  .no.erro { box-shadow: 0 0 14px rgba(217,83,79,.45); }
+  .no.nota { border-style: dashed; }
+  .no small { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--cor); margin-bottom: 2px; }
+  .no strong { display: block; font-size: 13px; }
+  .no .det { display: none; margin-top: 6px; color: var(--suave); font-size: 12px; }
+  .no .ref { display: none; margin-top: 4px; font: 11px ui-monospace, Menlo, monospace; color: var(--suave); opacity: .8; word-break: break-all; }
+  .no.aberto .det, .no.aberto .ref { display: block; }
+  .rotulo { font-size: 11px; fill: var(--suave); }
+  .rotulo-fundo { fill: var(--fundo); }
+  #legenda { position: fixed; right: 16px; bottom: 16px; background: rgba(18,22,36,.92); border: 1px solid var(--linha); border-radius: 10px; padding: 8px 12px; font-size: 12px; z-index: 5; }
+  #legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 6px 0 10px; vertical-align: middle; }
+  #legenda i:first-child { margin-left: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo"></h1>
+  <p id="subtitulo"></p>
+  <div class="botoes">
+    <button id="expandir">Expandir tudo</button>
+    <button id="recolher">Recolher tudo</button>
+    <button id="ajustar">Ajustar à tela</button>
+  </div>
+</header>
+<div id="palco"><div id="mundo"><svg id="setas"></svg></div></div>
+<div id="legenda"></div>
+
+<!-- DADOS DO FLUXO: troque só este bloco -->
+<script type="application/json" id="fluxo">
+{
+  "titulo": "Exemplo",
+  "destaque": "passo a passo",
+  "subtitulo": "Troque este bloco pelos dados do seu fluxo. Sim segue em frente, não sai por baixo.",
+  "grupos": [{"id": "entrada", "nome": "Entrada"}],
+  "nos": [
+    {"id": "inicio", "tipo": "gatilho", "titulo": "Chega o pedido", "detalhe": "POST /webhook", "ref": "caminho/arquivo.ts:10", "grupo": "entrada"},
+    {"id": "valida", "tipo": "decisao", "titulo": "Dados válidos?", "grupo": "entrada"},
+    {"id": "r400", "tipo": "erro", "titulo": "Responde 400"},
+    {"id": "grava", "tipo": "dado", "titulo": "Grava o pedido"},
+    {"id": "ok", "tipo": "resposta", "titulo": "Responde 200"}
+  ],
+  "ligacoes": [
+    {"de": "inicio", "para": "valida"},
+    {"de": "valida", "para": "grava", "rotulo": "sim"},
+    {"de": "valida", "para": "r400", "rotulo": "não"},
+    {"de": "grava", "para": "ok"}
+  ]
+}
+</script>
+
+<script>
+(function () {
+  const dados = JSON.parse(document.getElementById('fluxo').textContent);
+  const NOMES = { gatilho: 'gatilho', decisao: 'decisão', acao: 'ação', dado: 'dado', resposta: 'resposta', erro: 'erro', fim: 'fim', nota: 'nota' };
+  const LARG = 190, ALT = 64, PASSO_X = 250, PASSO_Y = 110;
+
+  document.getElementById('titulo').innerHTML = esc(dados.titulo || 'Fluxo') + (dados.destaque ? ', <span>' + esc(dados.destaque) + '</span>' : '');
+  document.getElementById('subtitulo').textContent = dados.subtitulo || '';
+  document.title = (dados.titulo || 'Fluxo') + ' | mapa de fluxo';
+
+  const nos = dados.nos || [], ligs = dados.ligacoes || [];
+  const porId = Object.fromEntries(nos.map(n => [n.id, n]));
+  const saidas = {}; nos.forEach(n => saidas[n.id] = []);
+  ligs.forEach(l => { if (saidas[l.de] && porId[l.para]) saidas[l.de].push(l); });
+
+  // Colunas: profundidade pelo caminho mais longo, ignorando setas de volta (laços)
+  const coluna = {}, estado = {}, volta = new Set();
+  function dfs(id) {
+    estado[id] = 1;
+    for (const l of saidas[id]) {
+      if (estado[l.para] === 1) { volta.add(l); continue; }
+      if (!estado[l.para]) dfs(l.para);
+    }
+    estado[id] = 2;
+  }
+  const entradas = {}; ligs.forEach(l => entradas[l.para] = (entradas[l.para] || 0) + 1);
+  nos.filter(n => !entradas[n.id]).forEach(n => { if (!estado[n.id]) dfs(n.id); });
+  nos.forEach(n => { if (!estado[n.id]) dfs(n.id); });
+  nos.forEach(n => coluna[n.id] = 0);
+  for (let i = 0; i < nos.length; i++) {
+    let mudou = false;
+    ligs.forEach(l => { if (!volta.has(l) && porId[l.de] && porId[l.para] && coluna[l.para] < coluna[l.de] + 1) { coluna[l.para] = coluna[l.de] + 1; mudou = true; } });
+    if (!mudou) break;
+  }
+  // Linhas: a primeira saída segue na mesma linha; as demais descem
+  const linha = {}, ocupado = {};
+  function livre(c, l) { while (ocupado[c + ':' + l]) l++; return l; }
+  function posiciona(id, l) {
+    if (linha[id] !== undefined) return;
+    const c = coluna[id]; l = livre(c, l); linha[id] = l; ocupado[c + ':' + l] = true;
+    let prox = l;
+    saidas[id].filter(s => !volta.has(s)).forEach((s, i) => { posiciona(s.para, i === 0 ? l : prox + 1); prox = Math.max(prox, linha[s.para]); });
+  }
+  let base = 0;
+  nos.filter(n => !entradas[n.id]).concat(nos).forEach(n => {
+    if (linha[n.id] === undefined) { posiciona(n.id, base); base = Math.max(...Object.values(linha)) + 1; }
+  });
+
+  const mundo = document.getElementById('mundo'), svg = document.getElementById('setas');
+  const pos = {};
+  nos.forEach(n => { pos[n.id] = { x: 40 + coluna[n.id] * PASSO_X, y: 40 + linha[n.id] * PASSO_Y }; });
+
+  // Molduras de grupo
+  (dados.grupos || []).forEach(g => {
+    const m = nos.filter(n => n.grupo === g.id); if (!m.length) return;
+    const x1 = Math.min(...m.map(n => pos[n.id].x)) - 18, y1 = Math.min(...m.map(n => pos[n.id].y)) - 22;
+    const x2 = Math.max(...m.map(n => pos[n.id].x)) + LARG + 18, y2 = Math.max(...m.map(n => pos[n.id].y)) + ALT + 18;
+    const d = document.createElement('div'); d.className = 'grupo';
+    Object.assign(d.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
+    d.innerHTML = '<b>' + esc(g.nome || g.id) + '</b>'; mundo.appendChild(d);
+  });
+
+  // Nós
+  nos.forEach((n, i) => {
+    const d = document.createElement('div');
+    const tipo = NOMES[n.tipo] ? n.tipo : 'acao';
+    d.className = 'no ' + tipo; d.id = 'no-' + n.id;
+    d.style.setProperty('--cor', 'var(--' + tipo + ')');
+    d.style.left = pos[n.id].x + 'px'; d.style.top = pos[n.id].y + 'px';
+    d.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + ' · ' + NOMES[tipo] + '</small><strong>' + esc(n.titulo || n.id) + '</strong>' +
+      (n.detalhe ? '<div class="det">' + esc(n.detalhe) + '</div>' : '') + (n.ref ? '<div class="ref">' + esc(n.ref) + '</div>' : '');
+    d.addEventListener('click', e => { e.stopPropagation(); d.classList.toggle('aberto'); desenhaSetas(); });
+    mundo.appendChild(d);
+  });
+
+  function caixa(id) { const el = document.getElementById('no-' + id); return { x: pos[id].x, y: pos[id].y, w: el.offsetWidth, h: el.offsetHeight }; }
+  function desenhaSetas() {
+    let s = '<defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6488"/></marker></defs>';
+    ligs.forEach(l => {
+      if (!porId[l.de] || !porId[l.para]) return;
+      const a = caixa(l.de), b = caixa(l.para);
+      let x1, y1, x2, y2, d;
+      if (volta.has(l)) {
+        x1 = a.x + a.w / 2; y1 = a.y + a.h; x2 = b.x + b.w / 2; y2 = b.y + b.h; const fundo = Math.max(y1, y2) + 60;
+        d = `M${x1},${y1} C${x1},${fundo} ${x2},${fundo} ${x2},${y2}`;
+      } else if (Math.abs(a.y - b.y) < 2) {
+        x1 = a.x + a.w; y1 = a.y + a.h / 2; x2 = b.x; y2 = b.y + b.h / 2; const m = (x1 + x2) / 2;
+        d = `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`;
+      } else if (b.y > a.y) {
+        // desce do fundo da origem até logo acima do destino e entra pelo topo
+        x1 = a.x + a.w / 2; y1 = a.y + a.h; x2 = b.x + Math.min(40, b.w / 2); y2 = b.y; const yc = b.y - 16;
+        d = `M${x1},${y1} L${x1},${yc - 8} Q${x1},${yc} ${x1 + (x2 > x1 ? 8 : -8)},${yc} L${x2 + (x2 > x1 ? -8 : 8)},${yc} Q${x2},${yc} ${x2},${yc + 8} L${x2},${y2}`;
+      } else {
+        // sobe: sai pelo topo da origem e entra pelo fundo do destino
+        x1 = a.x + a.w / 2; y1 = a.y; x2 = b.x + Math.min(40, b.w / 2); y2 = b.y + b.h; const yc = b.y + b.h + 16;
+        d = `M${x1},${y1} L${x1},${yc} L${x2},${yc} L${x2},${y2}`;
+      }
+      s += `<path d="${d}" fill="none" stroke="#5b6488" stroke-width="1.6" ${volta.has(l) ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#ponta)"/>`;
+      if (l.rotulo) {
+        const t = esc(l.rotulo), w = t.length * 6.5 + 12;
+        let cx, cy;
+        if (volta.has(l)) { cx = (x1 + x2) / 2; cy = Math.max(y1, y2) + 46; }
+        else if (Math.abs(a.y - b.y) < 2) { cx = (x1 + x2) / 2; cy = y1 - 10; }
+        else { cx = x1 + w / 2 + 6; cy = y1 + 16; }
+        s += `<rect class="rotulo-fundo" x="${cx - w / 2}" y="${cy - 10}" width="${w}" height="15" rx="7"/>`;
+        s += `<text class="rotulo" x="${cx}" y="${cy + 1}" text-anchor="middle">${t}</text>`;
+      }
+    });
+    svg.innerHTML = s;
+  }
+  desenhaSetas();
+
+  // Legenda
+  const usados = [...new Set(nos.map(n => NOMES[n.tipo] ? n.tipo : 'acao'))];
+  document.getElementById('legenda').innerHTML = usados.map(t => `<i style="background:var(--${t})"></i>${NOMES[t]}`).join('');
+
+  // Botões
+  document.getElementById('expandir').onclick = () => { document.querySelectorAll('.no').forEach(n => n.classList.add('aberto')); desenhaSetas(); };
+  document.getElementById('recolher').onclick = () => { document.querySelectorAll('.no').forEach(n => n.classList.remove('aberto')); desenhaSetas(); };
+
+  // Arrastar e zoom
+  const palco = document.getElementById('palco');
+  let esc_ = 1, tx = 0, ty = 0, arr = null;
+  function aplica() { mundo.style.transform = `translate(${tx}px,${ty}px) scale(${esc_})`; }
+  function ajusta() {
+    const xs = nos.map(n => pos[n.id].x), ys = nos.map(n => pos[n.id].y);
+    const w = Math.max(...xs) + LARG + 80, h = Math.max(...ys) + ALT + 140;
+    esc_ = Math.min(1.2, Math.max(0.3, Math.min(innerWidth / w, (innerHeight - 170) / h)));
+    tx = 10; ty = 150; aplica();
+  }
+  document.getElementById('ajustar').onclick = ajusta;
+  palco.addEventListener('mousedown', e => { arr = { x: e.clientX - tx, y: e.clientY - ty }; palco.classList.add('arrastando'); });
+  addEventListener('mouseup', () => { arr = null; palco.classList.remove('arrastando'); });
+  addEventListener('mousemove', e => { if (arr) { tx = e.clientX - arr.x; ty = e.clientY - arr.y; aplica(); } });
+  palco.addEventListener('wheel', e => {
+    e.preventDefault(); const f = e.deltaY < 0 ? 1.1 : 0.9, novo = Math.min(2.5, Math.max(0.2, esc_ * f));
+    tx = e.clientX - (e.clientX - tx) * (novo / esc_); ty = e.clientY - (e.clientY - ty) * (novo / esc_); esc_ = novo; aplica();
+  }, { passive: false });
+  ajusta();
+
+  function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+})();
+</script>
+</body>
+</html>
